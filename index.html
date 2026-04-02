@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TextFlow-Pipeline — Industrialized NLP Infrastructure | Ikivia</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #06b6d4;
+            --primary-glow: rgba(6,182,212,0.4);
+            --secondary: #8b5cf6;
+            --accent: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --pink: #ec4899;
+            --bg-dark: #020a14;
+            --bg-card: #0c1624;
+            --bg-elevated: #162236;
+            --text-primary: #e8f0fa;
+            --text-secondary: #7a8ca5;
+            --text-muted: #4a5e78;
+            --border: #1e3048;
+            --gradient: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 50%, #10b981 100%);
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Sora', sans-serif; background: var(--bg-dark); color: var(--text-primary); min-height: 100vh;
+            background-image:
+                radial-gradient(ellipse at 10% 90%, rgba(6,182,212,0.1) 0%, transparent 50%),
+                radial-gradient(ellipse at 90% 10%, rgba(139,92,246,0.07) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(16,185,129,0.04) 0%, transparent 70%);
+        }
+        .header {
+            background: linear-gradient(180deg, rgba(6,182,212,0.05) 0%, transparent 100%);
+            border-bottom: 1px solid var(--border); padding: 0.75rem 2rem;
+            position: sticky; top: 0; z-index: 100; backdrop-filter: blur(20px);
+        }
+        .header-content { max-width: 1800px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+        .logo { display: flex; align-items: center; gap: 0.75rem; }
+        .logo-icon { width: 46px; height: 46px; background: var(--gradient); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; position: relative; }
+        .logo-icon::after { content:''; position:absolute; inset:-2px; background:var(--gradient); border-radius:14px; z-index:-1; opacity:0.5; filter:blur(8px); }
+        .logo-text { font-size: 1.5rem; font-weight: 800; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .logo-subtitle { font-size: 0.6rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 3px; }
+        .header-badges { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        .badge { background: var(--bg-card); border: 1px solid var(--border); padding: 0.35rem 0.7rem; border-radius: 6px; font-size: 0.65rem; color: var(--text-secondary); font-family: 'Fira Code', monospace; }
+        .badge.live { background: rgba(6,182,212,0.15); border-color: var(--primary); color: var(--primary); }
+        .badge.live::before { content:''; display:inline-block; width:6px; height:6px; background:var(--primary); border-radius:50%; margin-right:5px; animation:pulse 1.5s ease-in-out infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+        .main { max-width: 1800px; margin: 0 auto; padding: 1.5rem 2rem; }
+        .hero { text-align: center; margin-bottom: 1.5rem; }
+        .hero h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 0.4rem; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .hero p { color: var(--text-secondary); font-size: 0.95rem; }
+
+        /* Pipeline Architecture */
+        .pipeline-arch { display: flex; gap: 0; align-items: center; justify-content: center; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .pipe-node {
+            background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+            padding: 0.75rem 1rem; text-align: center; min-width: 120px; position: relative;
+            transition: all 0.3s;
+        }
+        .pipe-node:hover { border-color: var(--primary); transform: translateY(-2px); }
+        .pipe-node.active { border-color: var(--accent); box-shadow: 0 0 20px rgba(16,185,129,0.3); }
+        .pipe-node.processing { border-color: var(--warning); animation: nodePulse 1s ease-in-out infinite; }
+        @keyframes nodePulse { 0%,100%{ box-shadow: 0 0 0 0 rgba(245,158,11,0.3); } 50%{ box-shadow: 0 0 15px 3px rgba(245,158,11,0.2); } }
+        .pipe-icon { font-size: 1.5rem; margin-bottom: 0.25rem; }
+        .pipe-label { font-size: 0.7rem; font-weight: 600; }
+        .pipe-detail { font-size: 0.55rem; color: var(--text-muted); font-family: 'Fira Code', monospace; }
+        .pipe-arrow { font-size: 1.2rem; color: var(--text-muted); padding: 0 0.25rem; }
+        .pipe-arrow.active { color: var(--accent); }
+
+        .workspace { display: grid; grid-template-columns: 1fr 420px; gap: 1.25rem; }
+        @media (max-width: 1300px) { .workspace { grid-template-columns: 1fr; } }
+
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+        .card-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: linear-gradient(180deg, rgba(22,34,54,0.8) 0%, transparent 100%); }
+        .card-title { font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
+        .card-body { padding: 1.25rem; }
+
+        /* Controls */
+        .controls { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+        .btn {
+            flex: 1; min-width: 120px; padding: 0.75rem; background: var(--bg-elevated); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text-primary); font-family: 'Sora'; font-size: 0.8rem;
+            font-weight: 600; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        }
+        .btn:hover { border-color: var(--primary); background: rgba(6,182,212,0.1); }
+        .btn.run { background: linear-gradient(135deg, rgba(6,182,212,0.3), rgba(139,92,246,0.3)); border-color: var(--primary); }
+        .btn.active { border-color: var(--accent); background: rgba(16,185,129,0.2); color: var(--accent); }
+
+        /* Batch Queue */
+        .batch-queue { display: flex; flex-direction: column; gap: 0.5rem; max-height: 250px; overflow-y: auto; }
+        .batch-item {
+            display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem;
+            background: var(--bg-elevated); border-radius: 10px; border-left: 3px solid var(--border);
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn { from{opacity:0;transform:translateX(-10px);} to{opacity:1;transform:translateX(0);} }
+        .batch-item.queued { border-left-color: var(--text-muted); }
+        .batch-item.processing { border-left-color: var(--warning); }
+        .batch-item.done { border-left-color: var(--accent); }
+        .batch-item.error { border-left-color: var(--danger); }
+        .batch-status {
+            font-size: 0.6rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .batch-status.queued { background: rgba(74,94,120,0.3); color: var(--text-muted); }
+        .batch-status.processing { background: rgba(245,158,11,0.2); color: var(--warning); }
+        .batch-status.done { background: rgba(16,185,129,0.2); color: var(--accent); }
+        .batch-status.error { background: rgba(239,68,68,0.2); color: var(--danger); }
+        .batch-name { flex: 1; font-size: 0.75rem; font-weight: 600; }
+        .batch-meta { font-size: 0.6rem; color: var(--text-muted); font-family: 'Fira Code', monospace; }
+
+        /* Metrics Grid */
+        .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1.25rem; }
+        @media (max-width: 900px) { .metrics-grid { grid-template-columns: repeat(2, 1fr); } }
+        .metric-card {
+            background: var(--bg-elevated); border-radius: 12px; padding: 1rem; text-align: center;
+            border: 1px solid transparent; transition: all 0.3s;
+        }
+        .metric-card:hover { border-color: var(--primary); }
+        .metric-value { font-size: 1.6rem; font-weight: 800; font-family: 'Fira Code', monospace; }
+        .metric-label { font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 0.25rem; }
+        .metric-delta { font-size: 0.65rem; font-weight: 600; margin-top: 0.15rem; }
+        .metric-delta.up { color: var(--accent); }
+        .metric-delta.down { color: var(--danger); }
+
+        /* Throughput Chart */
+        .chart-container { height: 140px; position: relative; background: var(--bg-dark); border-radius: 12px; padding: 8px; }
+        .chart-svg { width: 100%; height: 100%; }
+        .chart-bar { transition: height 0.5s cubic-bezier(0.4,0,0.2,1), y 0.5s cubic-bezier(0.4,0,0.2,1); rx: 3; }
+
+        /* Container Status */
+        .container-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+        .container-box {
+            background: var(--bg-dark); border-radius: 10px; padding: 0.75rem; text-align: center;
+            border: 1px solid var(--border); transition: all 0.3s;
+        }
+        .container-box.healthy { border-color: var(--accent); }
+        .container-box.warning { border-color: var(--warning); }
+        .container-box.error { border-color: var(--danger); }
+        .container-icon { font-size: 1.5rem; margin-bottom: 0.25rem; }
+        .container-name { font-size: 0.7rem; font-weight: 600; }
+        .container-detail { font-size: 0.55rem; color: var(--text-muted); font-family: 'Fira Code', monospace; }
+        .container-status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; }
+        .container-status-dot.healthy { background: var(--accent); }
+        .container-status-dot.warning { background: var(--warning); }
+
+        /* API Endpoint List */
+        .endpoint-list { display: flex; flex-direction: column; gap: 0.5rem; }
+        .endpoint-item {
+            display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem;
+            background: var(--bg-dark); border-radius: 8px; font-family: 'Fira Code', monospace; font-size: 0.72rem;
+        }
+        .method-badge {
+            font-size: 0.6rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;
+            text-transform: uppercase; min-width: 44px; text-align: center;
+        }
+        .method-badge.post { background: rgba(6,182,212,0.2); color: var(--primary); }
+        .method-badge.get { background: rgba(16,185,129,0.2); color: var(--accent); }
+        .endpoint-path { flex: 1; color: var(--text-secondary); }
+        .endpoint-latency { font-size: 0.6rem; color: var(--text-muted); }
+
+        /* Sidebar */
+        .sidebar { display: flex; flex-direction: column; gap: 1rem; }
+        .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+        .stat-box { background: var(--bg-dark); border-radius: 8px; padding: 0.75rem; text-align: center; }
+        .stat-box-value { font-size: 1.1rem; font-weight: 700; font-family: 'Fira Code', monospace; }
+        .stat-box-label { font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; }
+
+        /* Log */
+        .event-log { max-height: 240px; overflow-y: auto; }
+        .log-item {
+            display: flex; gap: 0.5rem; padding: 0.5rem; background: var(--bg-elevated);
+            border-radius: 6px; margin-bottom: 0.35rem; font-size: 0.7rem; font-family: 'Fira Code', monospace;
+            color: var(--text-secondary); border-left: 2px solid var(--primary);
+            animation: slideIn 0.2s ease;
+        }
+        .log-item.warn { border-left-color: var(--warning); }
+        .log-item.err { border-left-color: var(--danger); color: var(--danger); }
+        .log-item.ok { border-left-color: var(--accent); }
+        .log-ts { color: var(--text-muted); min-width: 65px; }
+
+        /* Processing */
+        .processing-overlay { position:fixed; inset:0; background:rgba(2,10,20,0.97); display:none; flex-direction:column; align-items:center; justify-content:center; z-index:1000; }
+        .processing-overlay.active { display:flex; }
+        .docker-anim { display: flex; gap: 4px; margin-bottom: 2rem; }
+        .docker-block { width: 20px; height: 20px; background: var(--primary); border-radius: 4px; animation: dockerBuild 1.2s ease-in-out infinite; }
+        .docker-block:nth-child(2) { animation-delay:0.15s; background:var(--secondary); }
+        .docker-block:nth-child(3) { animation-delay:0.3s; background:var(--accent); }
+        .docker-block:nth-child(4) { animation-delay:0.45s; background:var(--primary); }
+        .docker-block:nth-child(5) { animation-delay:0.6s; background:var(--secondary); }
+        .docker-block:nth-child(6) { animation-delay:0.75s; background:var(--accent); }
+        @keyframes dockerBuild { 0%,100%{transform:translateY(0);opacity:0.4;} 50%{transform:translateY(-15px);opacity:1;} }
+        .p-text { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .p-stage { font-size: 0.85rem; color: var(--text-muted); font-family: 'Fira Code', monospace; margin-bottom: 1.5rem; }
+        .p-progress { width: 280px; height: 5px; background: var(--bg-elevated); border-radius: 3px; overflow: hidden; }
+        .p-bar { height: 100%; background: var(--gradient); width: 0%; transition: width 0.3s; }
+
+        /* Toast */
+        .toast { position:fixed; bottom:1.5rem; right:1.5rem; background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:0.85rem 1.25rem; display:flex; align-items:center; gap:0.6rem; box-shadow:0 15px 50px rgba(0,0,0,0.6); transform:translateY(100px); opacity:0; transition:all 0.4s cubic-bezier(0.4,0,0.2,1); z-index:1000; }
+        .toast.show { transform:translateY(0); opacity:1; }
+        .toast-icon { font-size:1.3rem; }
+        .toast-title { font-size:0.85rem; font-weight:600; }
+        .toast-message { font-size:0.7rem; color:var(--text-muted); }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">🔄</div>
+                <div>
+                    <div class="logo-text">TextFlow-Pipeline</div>
+                    <div class="logo-subtitle">Ikivia · Industrialized NLP</div>
+                </div>
+            </div>
+            <div class="header-badges">
+                <span class="badge live">● Services Running</span>
+                <span class="badge">Docker · FastAPI</span>
+                <span class="badge">Batch + Real-Time</span>
+                <span class="badge">OVH Cloud</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="hero">
+            <h1>🔄 Industrialized NLP Pipeline</h1>
+            <p>Docker-containerized model serving with FastAPI endpoints, batch processing queue, and real-time monitoring</p>
+        </div>
+
+        <!-- Pipeline Architecture Diagram -->
+        <div class="pipeline-arch" id="pipelineArch">
+            <div class="pipe-node" id="node-ingest"><div class="pipe-icon">📥</div><div class="pipe-label">Ingest</div><div class="pipe-detail">REST API</div></div>
+            <div class="pipe-arrow" id="arrow-0">→</div>
+            <div class="pipe-node" id="node-preprocess"><div class="pipe-icon">⚙️</div><div class="pipe-label">Preprocess</div><div class="pipe-detail">Tokenizer</div></div>
+            <div class="pipe-arrow" id="arrow-1">→</div>
+            <div class="pipe-node" id="node-ner"><div class="pipe-icon">🏷️</div><div class="pipe-label">NER</div><div class="pipe-detail">spaCy</div></div>
+            <div class="pipe-arrow" id="arrow-2">→</div>
+            <div class="pipe-node" id="node-classify"><div class="pipe-icon">📊</div><div class="pipe-label">Classify</div><div class="pipe-detail">Transformers</div></div>
+            <div class="pipe-arrow" id="arrow-3">→</div>
+            <div class="pipe-node" id="node-embed"><div class="pipe-icon">🧬</div><div class="pipe-label">Embed</div><div class="pipe-detail">768-dim</div></div>
+            <div class="pipe-arrow" id="arrow-4">→</div>
+            <div class="pipe-node" id="node-store"><div class="pipe-icon">💾</div><div class="pipe-label">Store</div><div class="pipe-detail">PostgreSQL</div></div>
+            <div class="pipe-arrow" id="arrow-5">→</div>
+            <div class="pipe-node" id="node-serve"><div class="pipe-icon">🚀</div><div class="pipe-label">Serve</div><div class="pipe-detail">FastAPI</div></div>
+        </div>
+
+        <!-- Metrics Strip -->
+        <div class="metrics-grid" id="metricsGrid">
+            <div class="metric-card"><div class="metric-value" id="metricThroughput" style="color:var(--primary);">—</div><div class="metric-label">Docs/Min</div><div class="metric-delta" id="deltaThroughput">—</div></div>
+            <div class="metric-card"><div class="metric-value" id="metricLatency" style="color:var(--secondary);">—</div><div class="metric-label">Avg Latency</div><div class="metric-delta" id="deltaLatency">—</div></div>
+            <div class="metric-card"><div class="metric-value" id="metricUptime" style="color:var(--accent);">—</div><div class="metric-label">Uptime</div><div class="metric-delta" id="deltaUptime">—</div></div>
+            <div class="metric-card"><div class="metric-value" id="metricQueue" style="color:var(--warning);">—</div><div class="metric-label">Queue Depth</div><div class="metric-delta" id="deltaQueue">—</div></div>
+        </div>
+
+        <div class="workspace">
+            <div style="display:flex;flex-direction:column;gap:1.25rem;">
+                <!-- Controls -->
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">🎮 Pipeline Control</h3></div>
+                    <div class="card-body">
+                        <div class="controls">
+                            <button class="btn run" id="startBtn" onclick="togglePipeline()">▶️ Start Pipeline</button>
+                            <button class="btn" onclick="addBatchJob()">📦 Add Batch Job</button>
+                            <button class="btn" onclick="sendSingleRequest()">⚡ Single Request</button>
+                            <button class="btn" onclick="simulateError()">💥 Simulate Error</button>
+                            <button class="btn" onclick="resetAll()">🔄 Reset</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Throughput Chart -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📈 Throughput (docs/min)</h3>
+                        <span style="font-size:0.7rem;color:var(--text-muted);font-family:'Fira Code';" id="chartTime">—</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <svg class="chart-svg" viewBox="0 0 600 120" preserveAspectRatio="none" id="throughputChart"></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Batch Queue -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📦 Batch Processing Queue</h3>
+                        <span style="font-size:0.7rem;color:var(--text-muted);" id="queueCount">0 jobs</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="batch-queue" id="batchQueue">
+                            <div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1.5rem;">Start pipeline and add batch jobs...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- API Endpoints -->
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">🔌 FastAPI Endpoints</h3></div>
+                    <div class="card-body">
+                        <div class="endpoint-list" id="endpointList">
+                            <div class="endpoint-item"><span class="method-badge post">POST</span><span class="endpoint-path">/api/v1/process</span><span class="endpoint-latency" id="ep0">—</span></div>
+                            <div class="endpoint-item"><span class="method-badge post">POST</span><span class="endpoint-path">/api/v1/batch</span><span class="endpoint-latency" id="ep1">—</span></div>
+                            <div class="endpoint-item"><span class="method-badge get">GET</span><span class="endpoint-path">/api/v1/status</span><span class="endpoint-latency" id="ep2">—</span></div>
+                            <div class="endpoint-item"><span class="method-badge get">GET</span><span class="endpoint-path">/api/v1/health</span><span class="endpoint-latency" id="ep3">—</span></div>
+                            <div class="endpoint-item"><span class="method-badge post">POST</span><span class="endpoint-path">/api/v1/embed</span><span class="endpoint-latency" id="ep4">—</span></div>
+                            <div class="endpoint-item"><span class="method-badge get">GET</span><span class="endpoint-path">/api/v1/metrics</span><span class="endpoint-latency" id="ep5">—</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="sidebar">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">🐳 Docker Containers</h3></div>
+                    <div class="card-body">
+                        <div class="container-grid" id="containerGrid">
+                            <div class="container-box" id="cont-api"><div class="container-icon">🚀</div><div class="container-name">api-gateway</div><div class="container-detail">:8000</div></div>
+                            <div class="container-box" id="cont-ner"><div class="container-icon">🏷️</div><div class="container-name">ner-service</div><div class="container-detail">:8001</div></div>
+                            <div class="container-box" id="cont-cls"><div class="container-icon">📊</div><div class="container-name">classify-svc</div><div class="container-detail">:8002</div></div>
+                            <div class="container-box" id="cont-emb"><div class="container-icon">🧬</div><div class="container-name">embed-svc</div><div class="container-detail">:8003</div></div>
+                            <div class="container-box" id="cont-db"><div class="container-icon">💾</div><div class="container-name">postgres</div><div class="container-detail">:5432</div></div>
+                            <div class="container-box" id="cont-redis"><div class="container-icon">⚡</div><div class="container-name">redis-queue</div><div class="container-detail">:6379</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">📊 Resource Usage</h3></div>
+                    <div class="card-body">
+                        <div class="stat-grid">
+                            <div class="stat-box"><div class="stat-box-value" id="resCPU" style="color:var(--primary);">—</div><div class="stat-box-label">CPU %</div></div>
+                            <div class="stat-box"><div class="stat-box-value" id="resRAM" style="color:var(--secondary);">—</div><div class="stat-box-label">RAM (GB)</div></div>
+                            <div class="stat-box"><div class="stat-box-value" id="resGPU" style="color:var(--accent);">—</div><div class="stat-box-label">GPU %</div></div>
+                            <div class="stat-box"><div class="stat-box-value" id="resNet" style="color:var(--warning);">—</div><div class="stat-box-label">Net (MB/s)</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📋 System Log</h3>
+                        <span style="font-size:0.65rem;color:var(--text-muted);" id="logCount">0 entries</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="event-log" id="sysLog">
+                            <div style="color:var(--text-muted);font-size:0.75rem;text-align:center;padding:1rem;">System idle...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Processing -->
+    <div class="processing-overlay" id="overlay">
+        <div class="docker-anim"><div class="docker-block"></div><div class="docker-block"></div><div class="docker-block"></div><div class="docker-block"></div><div class="docker-block"></div><div class="docker-block"></div></div>
+        <div class="p-text">Deploying Pipeline...</div>
+        <div class="p-stage" id="pStage">docker-compose up -d</div>
+        <div class="p-progress"><div class="p-bar" id="pBar"></div></div>
+    </div>
+
+    <div class="toast" id="toast">
+        <span class="toast-icon" id="toastIcon">✅</span>
+        <div><div class="toast-title" id="toastTitle"></div><div class="toast-message" id="toastMsg"></div></div>
+    </div>
+
+    <script>
+        let running = false;
+        let intervals = [];
+        let throughputData = [];
+        let batchJobs = [];
+        let logIdx = 0;
+        let totalProcessed = 0;
+
+        const nodeIds = ['node-ingest','node-preprocess','node-ner','node-classify','node-embed','node-store','node-serve'];
+        const arrowIds = ['arrow-0','arrow-1','arrow-2','arrow-3','arrow-4','arrow-5'];
+        const containerIds = ['cont-api','cont-ner','cont-cls','cont-emb','cont-db','cont-redis'];
+        const batchNames = ['contracts_Q1_2025.csv','reports_legal_batch.json','invoices_march.tar.gz','emails_support_dump.jsonl','compliance_docs.zip','partner_reviews.csv','rh_documents_2024.json','audit_notes_batch.txt'];
+
+        function togglePipeline() {
+            if (!running) startPipeline(); else stopPipeline();
+        }
+
+        function startPipeline() {
+            const overlay = document.getElementById('overlay');
+            const bar = document.getElementById('pBar');
+            const stage = document.getElementById('pStage');
+            overlay.classList.add('active');
+
+            const stages = ['docker-compose up -d','Building api-gateway...','Building ner-service...','Building classify-svc...','Building embed-svc...','Starting postgres & redis...','Health checks passing...','Pipeline deployed ✓'];
+            let progress = 0, si = 0; bar.style.width = '0%';
+
+            const iv = setInterval(() => {
+                progress += Math.random() * 14 + 6;
+                if (progress > 100) progress = 100;
+                bar.style.width = progress + '%';
+                const ns = Math.floor((progress/100)*stages.length);
+                if (ns !== si && ns < stages.length) { si = ns; stage.textContent = stages[si]; }
+                if (progress >= 100) {
+                    clearInterval(iv);
+                    setTimeout(() => { overlay.classList.remove('active'); beginRunning(); }, 300);
+                }
+            }, 90);
+        }
+
+        function beginRunning() {
+            running = true;
+            document.getElementById('startBtn').innerHTML = '⏸️ Stop Pipeline';
+            document.getElementById('startBtn').classList.add('active');
+
+            // Activate containers
+            containerIds.forEach(id => document.getElementById(id).classList.add('healthy'));
+
+            // Animate pipeline nodes
+            let nodeIdx = 0;
+            intervals.push(setInterval(() => {
+                nodeIds.forEach(id => document.getElementById(id).classList.remove('processing','active'));
+                arrowIds.forEach(id => document.getElementById(id).classList.remove('active'));
+                document.getElementById(nodeIds[nodeIdx]).classList.add('processing');
+                if (nodeIdx > 0) {
+                    document.getElementById(nodeIds[nodeIdx - 1]).classList.add('active');
+                    document.getElementById(arrowIds[nodeIdx - 1]).classList.add('active');
+                }
+                nodeIdx = (nodeIdx + 1) % nodeIds.length;
+            }, 400));
+
+            // Update metrics
+            intervals.push(setInterval(() => {
+                const tp = Math.floor(40 + Math.random() * 30);
+                throughputData.push(tp);
+                if (throughputData.length > 30) throughputData.shift();
+                totalProcessed += Math.floor(Math.random() * 3);
+                renderThroughputChart();
+
+                document.getElementById('metricThroughput').textContent = tp;
+                document.getElementById('deltaThroughput').textContent = `↑ ${(Math.random()*5+1).toFixed(1)}%`;
+                document.getElementById('deltaThroughput').className = 'metric-delta up';
+
+                const lat = Math.floor(50 + Math.random() * 40);
+                document.getElementById('metricLatency').textContent = lat + 'ms';
+                document.getElementById('deltaLatency').textContent = lat < 70 ? '↓ fast' : '↑ normal';
+                document.getElementById('deltaLatency').className = lat < 70 ? 'metric-delta up' : 'metric-delta down';
+
+                document.getElementById('metricUptime').textContent = '99.9%';
+                document.getElementById('deltaUptime').textContent = '↑ stable'; document.getElementById('deltaUptime').className = 'metric-delta up';
+
+                document.getElementById('metricQueue').textContent = batchJobs.filter(j=>j.status==='queued'||j.status==='processing').length;
+
+                document.getElementById('chartTime').textContent = new Date().toLocaleTimeString();
+
+                // Endpoint latencies
+                for (let i = 0; i < 6; i++) document.getElementById('ep' + i).textContent = Math.floor(10 + Math.random() * 60) + 'ms';
+
+                // Resources
+                document.getElementById('resCPU').textContent = (40 + Math.random() * 35).toFixed(0) + '%';
+                document.getElementById('resRAM').textContent = (2.1 + Math.random() * 1.5).toFixed(1);
+                document.getElementById('resGPU').textContent = (55 + Math.random() * 30).toFixed(0) + '%';
+                document.getElementById('resNet').textContent = (8 + Math.random() * 12).toFixed(1);
+            }, 1000));
+
+            // Process batch queue
+            intervals.push(setInterval(processBatchQueue, 1500));
+
+            // Add sys log entries
+            intervals.push(setInterval(() => {
+                const msgs = [
+                    ['INFO','POST /api/v1/process 200 OK',''],
+                    ['INFO','Batch job chunk processed','ok'],
+                    ['INFO','NER model inference: 42ms',''],
+                    ['INFO','Classification complete: Finance (89%)','ok'],
+                    ['INFO','Embedding generated: 768-dim',''],
+                    ['WARN','Queue depth > 5','warn'],
+                    ['INFO','Health check: all services UP','ok'],
+                ];
+                const msg = msgs[Math.floor(Math.random() * msgs.length)];
+                addSysLog(msg[0], msg[1], msg[2]);
+            }, 800));
+
+            toast('🚀', 'Pipeline Deployed', '6 containers running');
+            addSysLog('INFO', 'Pipeline started — all containers healthy', 'ok');
+        }
+
+        function stopPipeline() {
+            running = false;
+            intervals.forEach(clearInterval);
+            intervals = [];
+            document.getElementById('startBtn').innerHTML = '▶️ Start Pipeline';
+            document.getElementById('startBtn').classList.remove('active');
+            nodeIds.forEach(id => document.getElementById(id).classList.remove('processing','active'));
+            arrowIds.forEach(id => document.getElementById(id).classList.remove('active'));
+            toast('⏸️', 'Pipeline Stopped', 'All services paused');
+            addSysLog('WARN', 'Pipeline stopped by operator', 'warn');
+        }
+
+        function addBatchJob() {
+            if (!running) { toast('⚠️', 'Pipeline Offline', 'Start the pipeline first'); return; }
+            const name = batchNames[Math.floor(Math.random() * batchNames.length)];
+            const docs = Math.floor(Math.random() * 500 + 50);
+            const job = { name, docs, status: 'queued', progress: 0, id: Date.now() };
+            batchJobs.push(job);
+            renderBatchQueue();
+            addSysLog('INFO', `Batch job queued: ${name} (${docs} docs)`, '');
+            toast('📦', 'Job Queued', `${name} — ${docs} docs`);
+        }
+
+        function processBatchQueue() {
+            let changed = false;
+            batchJobs.forEach(job => {
+                if (job.status === 'queued' && batchJobs.filter(j=>j.status==='processing').length < 2) {
+                    job.status = 'processing'; changed = true;
+                } else if (job.status === 'processing') {
+                    job.progress += Math.random() * 20 + 5;
+                    if (job.progress >= 100) { job.progress = 100; job.status = 'done'; addSysLog('INFO', `Batch complete: ${job.name}`, 'ok'); }
+                    changed = true;
+                }
+            });
+            if (changed) renderBatchQueue();
+        }
+
+        function renderBatchQueue() {
+            const container = document.getElementById('batchQueue');
+            if (batchJobs.length === 0) { container.innerHTML = '<div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1.5rem;">Start pipeline and add batch jobs...</div>'; return; }
+            container.innerHTML = batchJobs.map(job => `
+                <div class="batch-item ${job.status}">
+                    <span class="batch-status ${job.status}">${job.status}</span>
+                    <span class="batch-name">${job.name}</span>
+                    <span class="batch-meta">${job.docs} docs${job.status === 'processing' ? ' • ' + job.progress.toFixed(0) + '%' : job.status === 'done' ? ' • ✓' : ''}</span>
+                </div>
+            `).join('');
+            document.getElementById('queueCount').textContent = `${batchJobs.length} jobs`;
+        }
+
+        function sendSingleRequest() {
+            if (!running) { toast('⚠️', 'Pipeline Offline', 'Start the pipeline first'); return; }
+            addSysLog('INFO', 'POST /api/v1/process — single doc', 'ok');
+            toast('⚡', 'Request Sent', 'Single document processed in ' + Math.floor(40+Math.random()*50) + 'ms');
+        }
+
+        function simulateError() {
+            if (!running) { toast('⚠️', 'Pipeline Offline', 'Start the pipeline first'); return; }
+            const container = containerIds[Math.floor(Math.random() * containerIds.length)];
+            const el = document.getElementById(container);
+            el.classList.remove('healthy');
+            el.classList.add('error');
+            addSysLog('ERROR', `Container ${el.querySelector('.container-name').textContent} — OOM killed`, 'err');
+            toast('💥', 'Container Error', el.querySelector('.container-name').textContent + ' crashed');
+            setTimeout(() => { el.classList.remove('error'); el.classList.add('healthy'); addSysLog('INFO', `Container ${el.querySelector('.container-name').textContent} restarted`, 'ok'); }, 3000);
+        }
+
+        function renderThroughputChart() {
+            const svg = document.getElementById('throughputChart');
+            if (throughputData.length < 2) return;
+            const w = 600, h = 120, n = throughputData.length;
+            const barW = Math.max(w / n - 2, 4);
+            const max = Math.max(...throughputData, 80);
+            let html = '';
+            throughputData.forEach((val, i) => {
+                const bh = (val / max) * (h - 10);
+                const x = (i / n) * w;
+                const y = h - bh;
+                const hue = 180 + (val / max) * 60;
+                html += `<rect class="chart-bar" x="${x}" y="${y}" width="${barW}" height="${bh}" fill="hsl(${hue}, 70%, 50%)" opacity="0.8"/>`;
+            });
+            svg.innerHTML = html;
+        }
+
+        function addSysLog(level, msg, type) {
+            const log = document.getElementById('sysLog');
+            if (logIdx === 0) log.innerHTML = '';
+            const ts = new Date().toLocaleTimeString();
+            const item = document.createElement('div');
+            item.className = `log-item ${type}`;
+            item.innerHTML = `<span class="log-ts">${ts}</span><span>[${level}] ${msg}</span>`;
+            log.insertBefore(item, log.firstChild);
+            logIdx++;
+            document.getElementById('logCount').textContent = `${logIdx} entries`;
+            if (log.children.length > 50) log.removeChild(log.lastChild);
+        }
+
+        function resetAll() {
+            stopPipeline();
+            throughputData = []; batchJobs = []; logIdx = 0; totalProcessed = 0;
+            document.getElementById('throughputChart').innerHTML = '';
+            document.getElementById('batchQueue').innerHTML = '<div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1.5rem;">Start pipeline and add batch jobs...</div>';
+            document.getElementById('sysLog').innerHTML = '<div style="color:var(--text-muted);font-size:0.75rem;text-align:center;padding:1rem;">System idle...</div>';
+            ['metricThroughput','metricLatency','metricUptime','metricQueue'].forEach(id => document.getElementById(id).textContent = '—');
+            ['deltaThroughput','deltaLatency','deltaUptime','deltaQueue'].forEach(id => { document.getElementById(id).textContent = '—'; document.getElementById(id).className = 'metric-delta'; });
+            ['resCPU','resRAM','resGPU','resNet'].forEach(id => document.getElementById(id).textContent = '—');
+            for(let i=0;i<6;i++) document.getElementById('ep'+i).textContent = '—';
+            document.getElementById('chartTime').textContent = '—';
+            document.getElementById('queueCount').textContent = '0 jobs';
+            document.getElementById('logCount').textContent = '0 entries';
+            containerIds.forEach(id => { document.getElementById(id).classList.remove('healthy','warning','error'); });
+            toast('🔄', 'Reset Complete', 'All systems cleared');
+        }
+
+        function toast(icon, title, msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastIcon').textContent = icon;
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMsg').textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+    </script>
+</body>
+</html>
